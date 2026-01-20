@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Data Logger</title>
+    <style>
+        body { font-family: Arial; margin:0; padding:0; }
+        .container { padding: 20px; }
+        button { margin: 5px; padding: 10px 15px; }
+        #status { margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Data Logger</h2>
+
+        <button id="startBtn">Start Logging</button>
+        <button id="stopBtn" disabled>Stop Logging</button>
+
+        <div id="status">Status: Idle</div>
+    </div>
+
+    <script>
+        const startBtn = document.getElementById("startBtn");
+        const stopBtn = document.getElementById("stopBtn");
+        const status = document.getElementById("status");
+
+        let intervalId = null;
+        const URL = "http://localhost:8000/getMeasuredParams";
+
+        function fetchDataAndProcess() {
+            fetch(URL)
+                .then(response => response.json())
+                .then(data => {
+                    window.pywebview.api.saveData(data);
+                })
+                .catch(err => {
+                    console.error("Fetch error:", err);
+                });
+        }
+
+        startBtn.onclick = async () => {
+            const result = await window.pywebview.api.start_logging();
+            if (!result.success) {
+                alert("Start failed: " + result.error);
+                return;
+            }
+
+            intervalId = setInterval(fetchDataAndProcess, 500);
+
+            status.innerText = "Status: Logging... (" + result.filename + ")";
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+        };
+
+        stopBtn.onclick = async () => {
+            clearInterval(intervalId);
+
+            const result = await window.pywebview.api.stop_logging();
+            if (!result.success) {
+                alert("Stop failed: " + result.error);
+                return;
+            }
+
+            status.innerText = "Status: Stopped. Saved to " + result.filename;
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+        };
+    </script>
+</body>
+</html>
