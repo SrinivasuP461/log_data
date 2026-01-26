@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Client-Side Data Logger</title>
+<style>
+body { font-family: Arial; padding: 20px; }
+button { margin: 5px; padding: 10px 15px; font-size: 14px; }
+#status { margin-top: 12px; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h2>Client-Side Data Logger</h2>
+
+<button id="startBtn">Start Logging</button>
+<button id="stopBtn" disabled>Stop Logging</button>
+<div id="status">Status: Idle</div>
+
+<script>
+const startBtn = document.getElementById("startBtn");
+const stopBtn = document.getElementById("stopBtn");
+const status = document.getElementById("status");
+
+let intervalId = null;
+let csvData = "timestamp,data\n";
+
+const DATA_URL = "http://localhost:8000/getMeasuredParams";
+
+// Local date & time: YYYY-MM-DD HH:MM:SS
+function currentTimestamp() {
+    const d = new Date();
+    const pad = n => n.toString().padStart(2, '0');
+
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} `
+         + `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+// Download CSV file
+function downloadCSV(data, filename) {
+    const blob = new Blob([data], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+// Fetch data and append to CSV
+async function fetchDataAndProcess() {
+    try {
+        const resp = await fetch(DATA_URL);
+        if (!resp.ok) throw new Error("Failed to fetch data");
+
+        const data = await resp.json();
+        // Replace commas to keep CSV safe
+        csvData += `${currentTimestamp()},${JSON.stringify(data).replace(/,/g, ';')}\n`;
+    } catch (err) {
+        console.error("Error fetching data:", err);
+    }
+}
+
+startBtn.onclick = () => {
+    csvData = "timestamp,data\n";
+    intervalId = setInterval(fetchDataAndProcess, 500); // 500 ms
+    status.innerText = "Status: Logging...";
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+};
+
+stopBtn.onclick = () => {
+    clearInterval(intervalId);
+    const filename = `log_${new Date().toISOString().replace(/[:.]/g, '_')}.csv`;
+    downloadCSV(csvData, filename);
+    status.innerText = "Status: Stopped. CSV downloaded.";
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+};
+</script>
+
+</body>
+</html>
