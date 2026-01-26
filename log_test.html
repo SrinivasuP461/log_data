@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Client-Side Data Logger</title>
+<style>
+body { font-family: Arial; padding: 20px; }
+button { margin: 5px; padding: 10px 15px; font-size: 14px; }
+#status { margin-top: 12px; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<h2>Client-Side Data Logger</h2>
+
+<button id="startBtn">Start Logging</button>
+<button id="stopBtn" disabled>Stop Logging</button>
+<div id="status">Status: Idle</div>
+
+<script>
+const startBtn = document.getElementById("startBtn");
+const stopBtn = document.getElementById("stopBtn");
+const status = document.getElementById("status");
+
+let intervalId = null;
+let csvData = "timestamp,data\n"; // CSV header
+
+const DATA_URL = "http://localhost:8000/getMeasuredParams"; // Real data source
+
+// Current timestamp
+function currentTimestamp() {
+    const d = new Date();
+    return d.toISOString().replace("T", " ").split(".")[0];
+}
+
+// Function to download CSV to local machine
+function downloadCSV(data, filename) {
+    const blob = new Blob([data], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+// Fetch data from server and append to CSV
+async function fetchDataAndProcess() {
+    try {
+        const resp = await fetch(DATA_URL);
+        if (!resp.ok) throw new Error("Failed to fetch data");
+        const data = await resp.json();
+        // Use semicolons to avoid breaking CSV if JSON has commas
+        csvData += `${currentTimestamp()},${JSON.stringify(data).replace(/,/g,';')}\n`;
+    } catch (err) {
+        console.error("Error fetching data:", err);
+        // Optional: stop logging if fetch fails
+        // clearInterval(intervalId);
+        // status.innerText = "Status: Error fetching data.";
+    }
+}
+
+startBtn.onclick = () => {
+    csvData = "timestamp,data\n"; // reset CSV
+    intervalId = setInterval(fetchDataAndProcess, 500); // log every 500ms
+    status.innerText = "Status: Logging...";
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+};
+
+stopBtn.onclick = () => {
+    clearInterval(intervalId);
+    const filename = `log_${new Date().toISOString().replace(/[:.]/g,'_')}.csv`;
+    downloadCSV(csvData, filename);
+    status.innerText = "Status: Stopped. CSV downloaded.";
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+};
+</script>
+
+</body>
+</html>
